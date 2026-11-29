@@ -2,7 +2,6 @@ DD.ready(function(){
 const $=DD.$,esc=DD.esc,app=document.getElementById('app');
 const A=DD.auth;
 function say(t,bad){const e=$('#msg');if(e){e.textContent=t||'';e.className='msg'+(bad?' err':'');}}
-const API=window.DD_STORE||'https://ff-store.frenchfries777mc.workers.dev';
 function inMatch(){try{return Date.now()-(+sessionStorage.getItem('dd.inmatch')||0)<90000;}catch(e){return false;}}
 
 /* ---------- 로그인 전 ---------- */
@@ -18,7 +17,7 @@ function outView(tab){
       +'<label class="f" for="pw" style="margin-top:14px">비밀번호</label><input type="password" id="pw" autocomplete="current-password">'
      :'<label class="f" for="uid">아이디 (영문 소문자·숫자·_ 3~16자)</label><input type="text" id="uid" autocomplete="username" autocapitalize="none" maxlength="16">'
       +'<label class="f" for="nick" style="margin-top:14px">닉네임 (12자까지, 순위표에 보여요)</label><input type="text" id="nick" maxlength="12">'
-      +'<label class="f" for="pw" style="margin-top:14px">비밀번호 (6자 이상)</label><input type="password" id="pw" autocomplete="new-password">')
+      +'<label class="f" for="pw" style="margin-top:14px">비밀번호 (6자 이상)</label><input type="password" id="pw" autocomplete="new-password"><p class="mute" style="margin:6px 0 0;font-size:14px">이메일이 없어서 비밀번호를 잊으면 되찾을 수 없어요. 꼭 기억해 두세요.</p>')
    +'<p id="msg" class="msg" role="alert"></p>'
    +'<div class="row" style="margin-top:6px"><button class="btn" id="go">'+(tab==='in'?'로그인':'가입하기')+'</button>'+(ff?'<button class="btn ghost" id="back">← DumbDuck 계정으로</button>':'')+'</div>'
    +'<div class="or"><span>또는</span></div>'
@@ -42,18 +41,16 @@ function outView(tab){
 }
 
 /* ---------- 로그인 후 (시안) ---------- */
-const photoKey=()=>DD.user?API+'/k/'+String(DD.user.id).replace(/-/g,'')+'/dd-photo':null;
 let photo=null;
 async function loadPhoto(){
-  const k=photoKey();if(!k)return;
-  try{const c=localStorage.getItem('dd.photo.'+DD.user.id);if(c)photo=c;}catch(e){}
-  try{const r=await fetch(k);if(r.ok){const t=await r.text();if(/^data:image\//.test(t)){photo=t;try{localStorage.setItem('dd.photo.'+DD.user.id,t);}catch(e){}}}}catch(e){}
+  try{const r=await DD.sb.from('dd_profiles').select('photo').eq('user_id',DD.user.id).maybeSingle();
+    if(r.data&&/^data:image\//.test(r.data.photo||''))photo=r.data.photo;}catch(e){}
 }
 function fileToSquare(file){
   return new Promise((ok,no)=>{
     const img=new Image(),u=URL.createObjectURL(file);
-    img.onload=()=>{const s=Math.min(img.width,img.height),c=document.createElement('canvas');c.width=c.height=256;
-      c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,256,256);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.85));};
+    img.onload=()=>{const s=Math.min(img.width,img.height),c=document.createElement('canvas');c.width=c.height=192;
+      c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,192,192);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.8));};
     img.onerror=()=>{URL.revokeObjectURL(u);no(new Error('bad'));};img.src=u;
   });
 }
@@ -68,13 +65,13 @@ function inView(){
      +'<div><div class="apanel">'
      +'<div class="arow2">'+(editNick?'<div class="inl"><input type="text" id="nick" maxlength="12" value="'+esc(acct.display_name)+'" aria-label="닉네임"></div>':'<p class="big">'+esc(acct.display_name)+'</p>')+'<button class="sbtn" id="nickbtn">'+(editNick?'저장':'바꾸기')+'</button></div>'
      +'<p class="alabel">대표 AI</p>'
-     +'<div class="arow2" style="margin-top:calc(1.5*var(--u))">'+(editRep?'<div class="inl"><select id="repsel" aria-label="대표 AI">'+DD.state.ais.map(a=>'<option value="'+a.id+'"'+(rep&&rep.id===a.id?' selected':'')+'>'+esc(a.name)+'</option>').join('')+'</select></div>':'<p class="big">'+(rep?esc(rep.name):'아직 없어요')+'</p>')+'<button class="sbtn" id="repbtn"'+(DD.state.ais.length?'':' disabled')+'>'+(editRep?'저장':'바꾸기')+'</button></div>'
+     +'<div class="arow2" style="margin-top:calc(1.5*var(--u))">'+(editRep?'<div class="inl"><select id="repsel" aria-label="대표 AI">'+DD.state.ais.map(a=>'<option value="'+esc(a.id)+'"'+(rep&&rep.id===a.id?' selected':'')+'>'+esc(a.name)+'</option>').join('')+'</select></div>':'<p class="big">'+(rep?esc(rep.name):'아직 없어요')+'</p>')+'<button class="sbtn" id="repbtn"'+(DD.state.ais.length?'':' disabled')+'>'+(editRep?'저장':'바꾸기')+'</button></div>'
      +'<p id="msg" class="msg" role="alert"></p></div>'
-     +'<p class="small"><button id="out">로그아웃</button>'+(delAsk?'정말 지울까요? AI와 기록이 모두 사라져요. <button id="delyes">네, 지울게요</button><button id="delno">아니요</button>':'<button id="del">계정 삭제</button>')+'</p></div></div>';
+     +'<p class="small"><button id="out">로그아웃</button>'+(delAsk?(A.isOnly()?'정말 지울까요? 계정과 AI, 기록이 모두 사라져요. ':'정말 지울까요? DumbDuck의 AI와 기록만 지워요. frenchfries777.com 계정은 그대로예요. ')+'<button id="delyes">네, 지울게요</button><button id="delno">아니요</button>':'<button id="del">'+(A.isOnly()?'계정 삭제':'DumbDuck 기록 지우기')+'</button>')+'</p></div></div>';
     const imp=$('#imp');if(imp)imp.onclick=async()=>{imp.disabled=true;$('#impmsg').textContent='가져오는 중…';const n=await A.importAnon();DD.toast(n?'AI '+n+'개를 가져왔어요':'가져올 AI를 찾지 못했어요');setTimeout(()=>location.reload(),700);};
     $('#pho').onclick=()=>$('#file').click();
     $('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
-      try{const d=await fileToSquare(f);const r=await fetch(photoKey(),{method:'PUT',headers:{'content-type':'text/plain'},body:d});if(!r.ok)throw 0;photo=d;try{localStorage.setItem('dd.photo.'+DD.user.id,d);}catch(x){}DD.toast('사진을 바꿨어요');draw();}
+      try{const d=await fileToSquare(f);const r=await DD.sb.from('dd_profiles').update({photo:d}).eq('user_id',DD.user.id);if(r.error)throw r.error;photo=d;DD.toast('사진을 바꿨어요');draw();}
       catch(x){say('사진을 올리지 못했어요. 다시 시도해 주세요.',true);}};
     $('#nickbtn').onclick=async()=>{
       if(!editNick){editNick=true;draw();$('#nick').focus();return;}

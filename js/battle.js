@@ -44,7 +44,7 @@ function view(extra){
    +'<div class="score" id="sc" aria-live="polite">0 : 0</div>'
    +'<div class="fighter"><img src="'+DD.profileUrl(opp.profile)+'" alt=""><h3>'+esc(opp.name)+'</h3></div></div>'
    +'<div class="row" style="justify-content:center;margin-top:20px"><button class="btn" id="go"'+(ok&&!running?'':' disabled')+'>대전 시작</button><button class="btn ghost" id="re"'+(running?' disabled':'')+'>다른 상대</button></div>'
-   +(ok?'':'<p class="mute" style="margin-top:14px;text-align:center">먼저 배워야 해요: '+miss.map(m=>'<a href="learn.html?ai='+me.id+'&ability='+m.key+'">'+m.name+'</a>').join(' · ')+'</p>')
+   +(ok?'':'<p class="mute" style="margin-top:14px;text-align:center">먼저 배워야 해요: '+miss.map(m=>'<a href="learn.html?ai='+esc(me.id)+'&ability='+m.key+'">'+m.name+'</a>').join(' · ')+'</p>')
    +'<ul class="log" id="log"></ul>'+recent();
   $('#re').onclick=()=>{const o=DD.BOTS.filter(b=>b.id!==opp.id);opp=o[Math.floor(Math.random()*o.length)];view();};
   $('#go').onclick=()=>start(me);

@@ -9,6 +9,9 @@ const META='dd.v2',OLD='dd.v1',OWNER='dd.owner',CACHE='dd.ai.';
 const lsGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v);return true;}catch(e){return false;}};
 const lsDel=k=>{try{localStorage.removeItem(k);}catch(e){}};
+const LOCAL_MAX=900000;
+const lsPut=(k,v)=>{lsSet(k,v);lsSet(k+'.t',String(Date.now()));};   // 서버에 못 올린 사본은 저장 시각을 같이 남겨요
+const lsDrop=k=>{lsDel(k);lsDel(k+'.t');};
 let owner=lsGet(OWNER);
 if(!/^[0-9a-f]{32}$/.test(owner||'')){owner=Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b=>b.toString(16).padStart(2,'0')).join('');lsSet(OWNER,owner);}
 const url=k=>API+'/k/'+owner+'/'+k;
@@ -67,17 +70,21 @@ async function bootAcct(user){
   mode='acct';uid=user.id;DD.user=user;
   const [pr,rows]=await Promise.all([
     tmo(sb.from('dd_profiles').select('username,display_name,profile,rep').eq('user_id',uid).maybeSingle(),10000),
-    tmo(sb.from('dd_ais').select('id,body').eq('user_id',uid),20000)]);
+    tmo(sb.from('dd_ais').select('id,body,updated_at').eq('user_id',uid),20000)]);
   if(pr.error)throw pr.error;if(rows.error)throw rows.error;
   let acct=pr.data;
   if(!acct)acct=await makeProfile(user);                  // 처음 들어온 계정(Google·frenchfries777.com 계정 등)이나 가입 도중 끊긴 계정: 프로필을 지금 만들어요
   DD.acct=acct;
   const list=[];let battles=[];
-  (rows.data||[]).forEach(r=>{if(r.id==='_meta'){battles=(r.body&&r.body.battles)||[];return;}list.push(r.body);});
+  const upd={};
+  (rows.data||[]).forEach(r=>{if(r.id==='_meta'){battles=(r.body&&r.body.battles)||[];return;}list.push(r.body);upd[r.id]=Date.parse(r.updated_at)||0;});
+  for(let i=list.length-1;i>=0;i--)if(!list[i]||!/^[a-z0-9]{1,40}$/.test(String(list[i].id)))list.splice(i,1);   // 이상한 id는 쓰지 않아요
   list.sort((a,b)=>(a.created||0)-(b.created||0));
   list.forEach((ai,i)=>{
     let loc=null;try{loc=JSON.parse(lsGet(ck(ai.id)));}catch(e){}
-    if(loc)list[i]=loc;else synced[ai.id]=ser(ai);
+    const lt=+lsGet(ck(ai.id)+'.t')||0;
+    if(loc&&lt>(upd[ai.id]||0))list[i]=loc;          // 서버에 못 올린 사본이 서버보다 새로울 때만 써요
+    else{if(loc)lsDrop(ck(ai.id));synced[ai.id]=ser(ai);}
   });
   const rep=list.some(a=>a.id===acct.rep)?acct.rep:(list[0]?list[0].id:null);
   DD.state={ais:list,rep,battles};
@@ -87,8 +94,13 @@ async function bootAcct(user){
 async function loadPub(){
   if(!sb)return;
   try{
-    const r=await tmo(sb.from('dd_pub').select('user_id,ai_id,owner_name,name,profile,rep,scores,total').order('total',{ascending:false}).limit(300),8000);
-    if(!r.error)DD.pub=r.data||[];
+    const cols='user_id,ai_id,owner_name,name,profile,rep,scores,total';
+    const qs=[sb.from('dd_pub').select(cols).order('total',{ascending:false}).limit(200)]
+      .concat(['sent','char','ttt','num'].map(k=>sb.from('dd_pub').select(cols).not('scores->>'+k,'is',null).order('scores->>'+k,{ascending:false}).limit(100)));
+    const rs=await tmo(Promise.all(qs),10000);
+    const seen={},all=[];
+    rs.forEach(r=>{(r.data||[]).forEach(x=>{const id=x.user_id+'/'+x.ai_id;if(!seen[id]){seen[id]=1;all.push(x);}});});
+    if(rs.some(r=>!r.error))DD.pub=all;
   }catch(e){}
 }
 DD._p=(async()=>{
@@ -117,8 +129,8 @@ async function flushAnon(){
   for(const ai of DD.state.ais){
     if(ai._offline)continue;
     const s=ser(ai);if(synced[ai.id]===s)continue;
-    try{const r=await fetch(url('ai-'+ai.id),{method:'PUT',headers:{'content-type':'text/plain'},body:s});if(!r.ok)throw 0;synced[ai.id]=s;lsDel(ck(ai.id));}
-    catch(e){failed=true;const f=ser(ai);if(f.length<400000)lsSet(ck(ai.id),f);}
+    try{const r=await fetch(url('ai-'+ai.id),{method:'PUT',headers:{'content-type':'text/plain'},body:s});if(!r.ok)throw 0;synced[ai.id]=s;lsDrop(ck(ai.id));}
+    catch(e){failed=true;const f=ser(ai);if(f.length<LOCAL_MAX)lsPut(ck(ai.id),f);}
   }
   failNote(failed);
 }
@@ -141,8 +153,8 @@ async function flushAcct(){
     if(synced[ai.id]!==s){
       try{
         const r=await sb.from('dd_ais').upsert({user_id:uid,id:ai.id,name:ai.name,profile:ai.profile||1,body:JSON.parse(s),updated_at:new Date().toISOString()});
-        if(r.error)throw r.error;synced[ai.id]=s;lsDel(ck(ai.id));
-      }catch(e){failed=true;if(s.length<400000)lsSet(ck(ai.id),s);continue;}
+        if(r.error)throw r.error;synced[ai.id]=s;lsDrop(ck(ai.id));
+      }catch(e){failed=true;if(s.length<LOCAL_MAX)lsPut(ck(ai.id),s);continue;}
     }
     const row=pubRow(ai),pk=JSON.stringify(row);
     if(pubSynced[ai.id]!==pk){
@@ -163,7 +175,7 @@ async function flushAcct(){
 DD.save=function(now){if(blocked)return false;if(mode==='anon')writeMeta();clearTimeout(timer);timer=setTimeout(flush,now?0:200);return true;};
 window.addEventListener('pagehide',()=>{ // 서버에 못 올린 채로 떠나면 이 브라우저에 최신본을 남겨요
   if(blocked)return;
-  for(const ai of DD.state.ais){if(ai._offline)continue;const s=ser(ai);if(synced[ai.id]!==s&&s.length<400000)lsSet(ck(ai.id),s);}
+  for(const ai of DD.state.ais){if(ai._offline)continue;const s=ser(ai);if(synced[ai.id]!==s&&s.length<LOCAL_MAX)lsPut(ck(ai.id),s);}
 });
 
 /* ---- 계정: 아이디+비밀번호 (이메일 없이). frenchfries777 계정과 같은 서버를 쓰지만 DumbDuck 계정은 따로 가입해요 ---- */
@@ -185,11 +197,12 @@ DD.auth={
     if(!name)return {error:'닉네임을 적어 주세요.'};
     if(pw.length<6)return {error:'비밀번호는 6자 이상이어야 해요.'};
     try{
+      try{const f=await tmo(sb.rpc('dd_username_free',{u:id}),8000);if(f.data===false)return {error:'이미 있는 아이디예요.'};}catch(e){}
       const r=await tmo(sb.auth.signUp({email:mail(id),password:pw}),15000);
       if(r.error)return {error:ERR(r.error.message)};
       if(!r.data.session)return {error:'가입은 됐지만 바로 로그인하지 못했어요. 로그인 탭에서 들어와 주세요.'};
       const p=await tmo(sb.from('dd_profiles').insert({user_id:r.data.user.id,username:id,display_name:name,profile:1}),15000);
-      if(p.error){await sb.auth.signOut({scope:'local'});return {error:ERR(p.error.message)};}
+      if(p.error){try{await sb.rpc('dd_delete_me');}catch(e){}try{await sb.auth.signOut({scope:'local'});}catch(e){}return {error:ERR(p.error.message)};}   // 프로필을 못 만들면 방금 만든 로그인 계정도 지워서 빈 계정이 남지 않게 해요
       return {};
     }catch(e){return {error:ERR(e&&e.message)};}
   },
@@ -233,10 +246,20 @@ DD.auth={
     catch(e){return {error:ERR(e&&e.message)};}
     DD.acct.display_name=name;DD.save();return {};
   },
+  /* DumbDuck 전용 계정(@dumbduck.local)인가. 아니면 frenchfries777.com·Google 계정이라 로그인 계정은 절대 지우지 않아요 */
+  isOnly(){return /@dumbduck\.local$/i.test((DD.user&&DD.user.email)||'');},
   async remove(){
-    try{const r=await tmo(sb.rpc('dd_delete_me'),15000);if(r.error)return {error:ERR(r.error.message)};}
-    catch(e){return {error:ERR(e&&e.message)};}
-    blocked=true;DD.state.ais.forEach(a=>lsDel(ck(a.id)));
+    try{
+      if(DD.auth.isOnly()){
+        const r=await tmo(sb.rpc('dd_delete_me'),15000);if(r.error)return {error:ERR(r.error.message)};
+      }else{
+        // 다른 사이트와 같이 쓰는 로그인 계정이에요: DumbDuck 정보(내 AI와 순위)만 지워요
+        const a=await tmo(sb.from('dd_ais').delete().eq('user_id',uid),15000);if(a.error)return {error:ERR(a.error.message)};
+        const b=await tmo(sb.from('dd_pub').delete().eq('user_id',uid),15000);if(b.error)return {error:ERR(b.error.message)};
+        await sb.from('dd_profiles').update({rep:null,photo:null}).eq('user_id',uid);
+      }
+    }catch(e){return {error:ERR(e&&e.message)};}
+    blocked=true;DD.state.ais.forEach(a=>lsDrop(ck(a.id)));
     try{await sb.auth.signOut({scope:'local'});}catch(e){}
     return {};
   },
@@ -319,14 +342,6 @@ DD.botAI=function(bot){
   ai.ab.ttt={model:ML.tttTrain(Math.round(80+sk*sk*2600))};
   ai.ab.num={model:ML.numTrain(DDData.numSample.slice(0,Math.max(3,Math.round(DDData.numSample.length*sk))))};
   botCache[bot.id]=ai;return ai;
-};
-DD.botScores=function(){
-  let c=null;try{c=JSON.parse(localStorage.getItem('dd.botscores.v1'));}catch(e){}
-  if(c&&DD.BOTS.every(b=>c[b.id]))return c;
-  c={};
-  DD.BOTS.forEach(b=>{const ai=DD.botAI(b);c[b.id]={};DD.ABILITIES.forEach(a=>{c[b.id][a.key]=DD.runTest(a.key,ai.ab[a.key].model).score;});});
-  try{localStorage.setItem('dd.botscores.v1',JSON.stringify(c));}catch(e){}
-  return c;
 };
 /* 순위표 줄 만들기: 내 AI + 기본 AI */
 DD.board=function(key){
