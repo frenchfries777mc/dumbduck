@@ -8,7 +8,7 @@ function list(){
   if(!ais.length){app.innerHTML=h+'<div class="empty"><p>아직 AI가 없어요.</p><a class="btn" href="learn.html">AI 만들러 가기</a></div>';return;}
   h+='<div class="flat">'+ais.map(a=>{
     const isRep=DD.state.rep===a.id,n=DD.abCount(a);
-    return '<div class="listrow"><a href="#'+a.id+'" style="display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit;flex:1;min-width:220px"><img class="ava" src="'+DD.profileUrl(a.profile)+'" alt="">'
+    return '<div class="listrow"><a href="#'+esc(a.id)+'" style="display:flex;align-items:center;gap:14px;text-decoration:none;color:inherit;flex:1;min-width:220px"><img class="ava" src="'+DD.profileUrl(a.profile)+'" alt="">'
      +'<span><b style="font-size:18px">'+(isRep?'★ ':'')+esc(a.name)+'</b><br><span class="mute">점수 '+DD.fmt(DD.totalScore(a))+'</span></span></a></div>';}).join('')+'</div>';
   app.innerHTML=h;
 }
@@ -27,7 +27,7 @@ function detail(id){
      +'<p class="mute" style="margin:0">AI 대전 '+(a.wins||0)+'승 '+(a.losses||0)+'패</p>'
      +(isRep?'':'<div style="margin-top:12px"><button class="btn ghost sm" id="rep"'+(inMatch()?' disabled title="대전 중에는 바꿀 수 없어요"':'')+'>대표 AI로 지정</button></div>')
      +'</div></div>'
-     +'<h3 style="margin-top:24px">능력</h3><div>'+DD.ABILITIES.map(x=>{const has=a.ab[x.key]&&a.ab[x.key].model;return has?'<span class="chip">'+x.name+(a.ab[x.key].score!=null?' · '+a.ab[x.key].score+'점':'')+'</span>':'<a class="chip off" href="learn.html?ai='+a.id+'&ability='+x.key+'" style="text-decoration:none">'+x.name+' · 배우러 가기</a>';}).join('')+'</div>'
+     +'<h3 style="margin-top:24px">능력</h3><div>'+DD.ABILITIES.map(x=>{const has=a.ab[x.key]&&a.ab[x.key].model;return has?'<span class="chip">'+x.name+(a.ab[x.key].score!=null?' · '+a.ab[x.key].score+'점':'')+'</span>':'<a class="chip off" href="learn.html?ai='+esc(a.id)+'&ability='+x.key+'" style="text-decoration:none">'+x.name+' · 배우러 가기</a>';}).join('')+'</div>'
      +'<h3 style="margin-top:24px">프로필 고르기</h3><div class="pickgrid">'+Array.from({length:12},(_,i)=>'<button class="pick" data-p="'+(i+1)+'" aria-pressed="'+(prof===i+1)+'" aria-label="프로필 '+(i+1)+'"><img src="'+DD.profileUrl(i+1)+'" alt=""></button>').join('')+'</div>'
      +'<div class="row" style="margin-top:26px">'
      +(delAsk?'<span>정말 지울까요?</span><button class="btn danger sm" id="delyes">네, 지울게요</button><button class="btn ghost sm" id="delno">아니요</button>':'<button class="btn danger" id="del">AI 삭제</button>')

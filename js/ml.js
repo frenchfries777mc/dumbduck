@@ -153,15 +153,17 @@ ML.tttPlay=function(m1,m2,first){ // first: 1이면 m1이 먼저. 반환 1/2/0
   return 0;
 };
 function randomModel(){return {V:{},games:0};}
+function seeded(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 ML.tttEval=function(m,n){
   n=n||100;let win=0,draw=0,lose=0;
+  const rng=seeded(20261129);   // 시험마다 같은 상대·같은 판이라서, 여러 번 다시 쳐서 운 좋은 점수를 고를 수 없어요
   for(let g=0;g<n;g++){
     // 무작위 상대
     const b=Array(9).fill(0);let p=1;const me=g%2===0?1:2;let res=0;
     while(moves(b).length){
       let i;
-      if(p===me)i=pickBest((m&&m.V)||{},b,p,0,Math.random);
-      else{const mv=moves(b);i=mv[Math.floor(Math.random()*mv.length)];}
+      if(p===me)i=pickBest((m&&m.V)||{},b,p,0,rng);
+      else{const mv=moves(b);i=mv[Math.floor(rng()*mv.length)];}
       b[i]=p;const w=winner(b);if(w){res=w;break;}p=3-p;
     }
     if(res===me)win++;else if(res===0)draw++;else lose++;

@@ -14,7 +14,7 @@ function render(){
   if(creating){app.innerHTML=createForm();bindCreate();return;}
   if(!DD.state.ais.length){app.innerHTML=createForm();bindCreate();return;}   // AI가 없으면 먼저 이름과 프로필을 정해요
   if(!cur||!DD.ai(cur.id))cur=DD.rep()||DD.state.ais[0];
-  const opts=DD.state.ais.map(a=>'<option value="'+a.id+'"'+(a.id===cur.id?' selected':'')+'>'+esc(a.name)+'</option>').join('');
+  const opts=DD.state.ais.map(a=>'<option value="'+esc(a.id)+'"'+(a.id===cur.id?' selected':'')+'>'+esc(a.name)+'</option>').join('');
   app.innerHTML='<div class="tabs ltabs" role="tablist">'+DD.ABILITIES.map(a=>'<button class="tab'+(a.key===tab?' on':'')+'" role="tab" aria-selected="'+(a.key===tab)+'" data-k="'+a.key+'">'+a.name+(cur.ab[a.key]&&cur.ab[a.key].model?'<span class="ok">✓</span>':'')+'</button>').join('')+'<a class="tab plus" href="learn.html?new=1">+ AI 만들기</a></div>'
    +(DD.state.ais.length>1?'<div class="row" style="margin-bottom:18px"><img class="ava" src="'+DD.profileUrl(cur.profile)+'" alt=""><select id="sel" aria-label="학습시킬 AI" style="max-width:260px">'+opts+'</select></div>':'')
    +'<div id="panel"></div>';
@@ -40,7 +40,7 @@ function ensure(key){return cur.ab[key]||(cur.ab[key]={});}
 function panel(){
   const p=$('#panel'),a=DD.ability(tab);
   p.innerHTML='<div class="card"><h2>'+a.name+'</h2><p class="mute" style="margin-top:-8px">'+a.desc+(a.battle?'':' · AI 대전에는 쓰이지 않고 시험과 순위표에만 쓰여요')+'</p><div id="body"></div></div>';
-  ({char:pChar,sent:pSent,ttt:pTTT,num:pNum})[tab]($('#body'));
+  ({char:pChar,ttt:pTTT,num:pNum})[tab]($('#body'));
 }
 function trainedLine(key){
   const ab=cur.ab[key];
@@ -69,32 +69,6 @@ function pChar(el){
     if(!ab.model){out.innerHTML='<p class="mute">먼저 학습을 시켜요.</p>';return;}
     if(!v){out.innerHTML='';return;}
     const r=ML.charPredict(ab.model,v,5);out.innerHTML=r.length?bars(r):'<p class="mute">처음 보는 글자예요. 더 많이 가르쳐 주세요.</p>';};
-  $('#try',el).oninput=showTry;
-}
-
-/* ----- 문장 분류 ----- */
-function pSent(el){
-  const ab=ensure('sent');const d=ab.data||{"긍정":'',"부정":''};
-  el.innerHTML='<p class="note">문장이 <b>긍정</b>인지 <b>부정</b>인지 가려내는 AI예요. 시험도 이 두 분류로 치러져요.</p>'
-   +'<div class="grid g2" style="margin-top:14px">'+['긍정','부정'].map((c,i)=>'<div><label class="f" for="c'+i+'">'+c+' 문장 (한 줄에 하나)</label><textarea id="c'+i+'" placeholder="'+(i?'예: 오늘 정말 기분이 나빠요':'예: 오늘 정말 기분이 좋아요')+'">'+esc(d[c]||'')+'</textarea></div>').join('')+'</div>'
-   +'<div class="row" style="margin:12px 0"><button class="btn" id="go">학습 시작</button><button class="btn ghost" id="ex">예시 문장 넣기</button></div>'
-   +'<div id="res">'+trainedLine('sent')+'</div>'
-   +'<h3 style="margin-top:18px">해보기: 문장을 넣어 보세요</h3><input type="text" id="try" placeholder="예: 오늘 친구와 놀아서 즐거웠어요" autocomplete="off"><div id="out" style="margin-top:10px"></div>';
-  const ta=[$('#c0',el),$('#c1',el)];
-  $('#ex',el).onclick=()=>{ta[0].value=DDData.sentSample['긍정'].join('\n');ta[1].value=DDData.sentSample['부정'].join('\n');};
-  $('#go',el).onclick=()=>{
-    const data={"긍정":ta[0].value.split(/\n+/).map(s=>s.trim()).filter(Boolean),"부정":ta[1].value.split(/\n+/).map(s=>s.trim()).filter(Boolean)};
-    if(data['긍정'].length<2||data['부정'].length<2){DD.toast('긍정과 부정을 각각 2문장 이상 넣어 주세요');return;}
-    let check='';const n=Math.min(data['긍정'].length,data['부정'].length);
-    if(n>=5){const cut=Math.floor(n*0.8);const tr={},te=[];for(const c in data){tr[c]=data[c].slice(0,cut);data[c].slice(cut).forEach(s=>te.push([s,c]));}
-      const r=ML.nbEval(ML.nbTrain(tr),te);check=' · 내 문장으로 확인한 정확도 '+pct(r.acc)+'%';}
-    ab.model=ML.nbTrain(data);ab.data={"긍정":ta[0].value,"부정":ta[1].value};ab.info='긍정 '+data['긍정'].length+'개, 부정 '+data['부정'].length+'개 배움'+check;DD.save();
-    $('#res',el).innerHTML=trainedLine('sent');tabMarks();showTry();
-  };
-  const showTry=()=>{const v=$('#try',el).value,out=$('#out',el);
-    if(!ab.model){out.innerHTML='<p class="mute">먼저 학습을 시켜요.</p>';return;}
-    if(!v.trim()){out.innerHTML='';return;}
-    out.innerHTML=bars(ML.nbPredict(ab.model,v),2);};
   $('#try',el).oninput=showTry;
 }
 
@@ -161,7 +135,7 @@ function pNum(el){
   const txt=$('#txt',el);
   $('#ex',el).onclick=()=>{txt.value=DDData.numSample.map(s=>s.join(' ')).join('\n');};
   $('#go',el).onclick=()=>{
-    const seqs=txt.value.split(/\n+/).map(l=>l.trim().split(/[\s,]+/).filter(Boolean).map(Number)).filter(s=>s.length>=4&&s.every(Number.isFinite));
+    const seqs=txt.value.slice(0,20000).split(/\n+/).slice(0,300).map(l=>l.trim().split(/[\s,]+/).filter(Boolean).slice(0,30).map(Number)).filter(s=>s.length>=4&&s.every(Number.isFinite));
     if(seqs.length<2){DD.toast('숫자 줄을 2개 이상 넣어 주세요 (4개 이상의 숫자)');return;}
     ab.model=ML.numTrain(seqs);ab.data=txt.value;ab.info=seqs.length+'줄 배움';DD.save();$('#res',el).innerHTML=trainedLine('num');tabMarks();showTry();
   };
