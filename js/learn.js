@@ -11,7 +11,7 @@ let texts=[''];
 let acc=null;
 if(cur&&cur.ab.sent&&cur.ab.sent.acc!=null)acc=cur.ab.sent.acc;
 function draw(note){
-  const cls=texts.map((t,i)=>'<div class="cls"><div class="graybar'+(i?'':' first')+'">분류 '+(i+1)+'</div><textarea data-i="'+i+'" aria-label="분류 '+(i+1)+' 예시">'+esc(t)+'</textarea></div>').join('');
+  const cls=texts.map((t,i)=>'<div class="cls"><div class="graybar'+(i?'':' first')+'">분류 '+(i+1)+'</div><textarea data-i="'+i+'" maxlength="20000" aria-label="분류 '+(i+1)+' 예시">'+esc(t)+'</textarea></div>').join('');
   app.innerHTML='<div class="tabs ltabs" role="navigation" aria-label="배울 능력">'+DD.ABILITIES.map(a=>'<a class="tab'+(a.key==='sent'?' on':'')+'" href="learn.html'+(a.key==='sent'?'':'?ability='+a.key)+'"'+(a.key==='sent'?' aria-current="page"':'')+'>'+a.name+'</a>').join('')+'<a class="tab plus" href="learn.html?new=1">+ AI 만들기</a></div>'
    +'<div class="lgrid"><div>'
    +'<div class="bluebar" role="heading" aria-level="2">학습 자료</div>'+cls

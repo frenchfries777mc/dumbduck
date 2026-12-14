@@ -200,3 +200,6 @@ details.faq{border-radius:0}
 @media(prefers-color-scheme:dark){.card{background:#16213A}.tab{background:#1B2C52;color:#cfe0ff}.flat,.frow,.flat .listrow,.fres{border-color:#24344F}.fres{background:#1B2C52}}
 .tab.plus{margin-left:auto;background:#fff;border:2px solid #1A56DB;color:#1A56DB}
 .createbox{max-width:620px}
+/* 폰에서: 너무 작은 글자와 누르기 어려운 버튼 키우기 */
+table.rank .row{flex-wrap:nowrap}
+@media(max-width:700px){.banner.home .tag1{font-size:max(13px,calc(2.5*var(--u)))}.hero .go{min-width:130px;min-height:44px;font-size:15px}}
