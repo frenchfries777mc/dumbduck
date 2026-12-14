@@ -34,8 +34,8 @@ function detail(id){
      +'<span class="sp"></span><button class="btn" id="save">저장</button></div></div>';
     $('#back').onclick=e=>{e.preventDefault();history.pushState('',document.title,location.pathname);route();};
     const ne=$('#nmedit');if(ne)ne.onclick=()=>{edit=true;draw();$('#nm').focus();};
-    const nk=$('#nmok');if(nk){const ok=()=>{name=($('#nm').value.trim()||name).slice(0,12);edit=false;draw();};nk.onclick=ok;$('#nm').onkeydown=e=>{if(e.key==='Enter')ok();};}
-    DD.$$('.pick').forEach(b=>b.onclick=()=>{prof=+b.dataset.p;draw();});
+    const nk=$('#nmok');if(nk){const ok=()=>{name=($('#nm').value.trim()||name).slice(0,12);a.name=name;DD.save();edit=false;draw();};nk.onclick=ok;$('#nm').onkeydown=e=>{if(e.key==='Enter')ok();};}
+    DD.$$('.pick').forEach(b=>b.onclick=()=>{prof=+b.dataset.p;a.profile=prof;DD.save();draw();});
     const r=$('#rep');if(r)r.onclick=()=>{if(inMatch())return;DD.state.rep=a.id;DD.save();DD.toast('대표 AI로 지정했어요');draw();};
     const d=$('#del');if(d)d.onclick=()=>{delAsk=true;draw();};
     const dn=$('#delno');if(dn)dn.onclick=()=>{delAsk=false;draw();};
