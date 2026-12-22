@@ -1,1 +1,1 @@
-The source code is secret, but the sauce code is tomato ketchup(i'm serious)
+The Source code is secret, but Sauce code is ketchup.
