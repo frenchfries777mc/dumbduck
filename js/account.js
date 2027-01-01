@@ -41,10 +41,23 @@ function outView(tab){
 }
 
 /* ---------- 로그인 후 (시안) ---------- */
-let photo=null;
+let photo=null,hubPhoto=null,hubName='';
+const HUB='https://frenchfries777.com/games/';
 async function loadPhoto(){
   try{const r=await DD.sb.from('dd_profiles').select('photo').eq('user_id',DD.user.id).maybeSingle();
     if(r.data&&/^data:image\//.test(r.data.photo||''))photo=r.data.photo;}catch(e){}
+  /* 모든 사이트가 같은 프로필 사진을 써요: 허브에서 고른 사진 → 게임 캐릭터 → 기본 아이콘 */
+  try{
+    const [a,p]=await Promise.all([DD.sb.from('ff_avatar').select('pick').eq('user_id',DD.user.id).limit(1),DD.sb.from('profiles').select('username').eq('id',DD.user.id).limit(1)]);
+    hubName=(p.data&&p.data[0]&&p.data[0].username)||'';
+    const pk=a.data&&a.data[0]&&a.data[0].pick;
+    if(pk&&/^[a-z0-9_-]{1,30}$/i.test(pk))hubPhoto=HUB+'avatars/'+pk+(/^(stk|ce|bf|ip|dp|vk)_/.test(pk)?'.png':'.svg');
+    else if(hubName){
+      hubPhoto=HUB+'hubicons/account.svg';
+      try{await new Promise((ok,no)=>{const s=document.createElement('script');s.src=HUB+'ff-profile.js';s.onload=ok;s.onerror=no;document.head.appendChild(s);});
+        const u=window.FFProfile&&await window.FFProfile.avatarDataUrl(DD.sb,DD.user.id);if(u)hubPhoto=u;}catch(e){}
+    }
+  }catch(e){}
 }
 function fileToSquare(file){
   return new Promise((ok,no)=>{
@@ -60,8 +73,8 @@ function inView(){
   const draw=()=>{
     app.innerHTML=
      (pend?'<div class="card note"><b>이 브라우저에서 만든 AI '+pend+'개가 있어요.</b><p class="mute" style="margin:6px 0 12px">내 계정으로 가져오면 어느 기기에서든 쓸 수 있어요.</p><button class="btn" id="imp">내 계정으로 가져오기</button><p id="impmsg" class="msg"></p></div>':'')
-     +'<div class="agrid"><div><span class="pcirc"><img src="'+esc(photo||DD.profileUrl(acct.profile))+'" alt="내 프로필"></span>'
-     +'<button class="sbtn photobtn" id="pho">사진 올리기</button><input type="file" id="file" accept="image/*" hidden></div>'
+     +'<div class="agrid"><div><span class="pcirc"><img src="'+esc(hubPhoto||photo||DD.profileUrl(acct.profile))+'" alt="내 프로필"></span>'
+     +(hubName?'<a class="sbtn photobtn" href="https://frenchfries777.com/profile/?u='+encodeURIComponent(hubName)+'">프로필 바꾸기</a>':'<button class="sbtn photobtn" id="pho">사진 올리기</button><input type="file" id="file" accept="image/*" hidden>')+'</div>'
      +'<div><div class="apanel">'
      +'<div class="arow2">'+(editNick?'<div class="inl"><input type="text" id="nick" maxlength="12" value="'+esc(acct.display_name)+'" aria-label="닉네임"></div>':'<p class="big">'+esc(acct.display_name)+'</p>')+'<button class="sbtn" id="nickbtn">'+(editNick?'저장':'바꾸기')+'</button></div>'
      +'<p class="alabel">대표 AI</p>'
@@ -69,8 +82,8 @@ function inView(){
      +'<p id="msg" class="msg" role="alert"></p></div>'
      +'<p class="small"><button id="out">로그아웃</button>'+(delAsk?(A.isOnly()?'정말 지울까요? 계정과 AI, 기록이 모두 사라져요. ':'정말 지울까요? DumbDuck의 AI와 기록만 지워요. frenchfries777.com 계정은 그대로예요. ')+'<button id="delyes">네, 지울게요</button><button id="delno">아니요</button>':'<button id="del">'+(A.isOnly()?'계정 삭제':'DumbDuck 기록 지우기')+'</button>')+'</p></div></div>';
     const imp=$('#imp');if(imp)imp.onclick=async()=>{imp.disabled=true;$('#impmsg').textContent='가져오는 중…';const n=await A.importAnon();DD.toast(n?'AI '+n+'개를 가져왔어요':'가져올 AI를 찾지 못했어요');setTimeout(()=>location.reload(),700);};
-    $('#pho').onclick=()=>$('#file').click();
-    $('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+    if($('#pho'))$('#pho').onclick=()=>$('#file').click();
+    if($('#file'))$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
       try{const d=await fileToSquare(f);const r=await DD.sb.from('dd_profiles').update({photo:d}).eq('user_id',DD.user.id);if(r.error)throw r.error;photo=d;DD.toast('사진을 바꿨어요');draw();}
       catch(x){say('사진을 올리지 못했어요. 다시 시도해 주세요.',true);}};
     $('#nickbtn').onclick=async()=>{
